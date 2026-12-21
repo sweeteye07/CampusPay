@@ -4,7 +4,6 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.os.SystemClock;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -38,12 +37,28 @@ public final class EventReminderScheduler {
         PendingIntent pendingIntent = PendingIntent.getBroadcast(
                 context, REQUEST_CODE, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        manager.cancel(pendingIntent);
+
+        // Keep one repeating alarm with a stable absolute trigger time.
+        // Re-adding it on every Dashboard resume with
+        // elapsedRealtime() + INTERVAL_DAY pushed the first trigger a full
+        // day out, so a user who opened the app daily never got a reminder.
+        // Re-issuing the same PendingIntent at the stored time replaces the
+        // existing alarm, is a no-op in practice, and self-heals after a
+        // force-stop (which cancels alarms but keeps the intent and prefs).
+        android.content.SharedPreferences prefs =
+                context.getSharedPreferences(
+                        "campuspay_reminders", Context.MODE_PRIVATE);
         long interval = AlarmManager.INTERVAL_DAY;
-        long triggerAt = SystemClock.elapsedRealtime() + interval;
+        long now = System.currentTimeMillis();
+        long triggerAt = prefs.getLong("next_trigger", 0L);
+        if (triggerAt <= now) {
+            triggerAt = now + interval;
+            prefs.edit().putLong("next_trigger", triggerAt).apply();
+        }
+
         try {
             manager.setInexactRepeating(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    AlarmManager.RTC_WAKEUP,
                     triggerAt, interval, pendingIntent);
         } catch (SecurityException ignored) {
             // Exact-alarm permission missing on some OEMs; daily check

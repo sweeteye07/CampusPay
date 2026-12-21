@@ -42,12 +42,22 @@ public class ScanQRActivity extends AppCompatActivity {
             new ScanContract(),
             result -> {
 
-                if (result.getContents() == null) {
+                if (eventId == null) {
                     finish();
                     return;
                 }
 
-                if (eventId == null) {
+                if (result.getContents() == null) {
+                    // Backing out of the scanner must not discard the chosen
+                    // event: offer to try again instead of leaving silently.
+                    new AlertDialog.Builder(ScanQRActivity.this)
+                            .setMessage("Scan cancelled.")
+                            .setPositiveButton("Scan again",
+                                    (dialog, which) -> startScan())
+                            .setNegativeButton("Done",
+                                    (dialog, which) -> finish())
+                            .setCancelable(false)
+                            .show();
                     return;
                 }
 
@@ -273,7 +283,7 @@ public class ScanQRActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Award credits?")
                 .setMessage(
-                        "Give " + eventCredits + " credits to:\n\n"
+                        "Give " + CreditText.amount(eventCredits) + " to:\n\n"
                                 + label
                                 + "\n\nfor \"" + eventTitle + "\".\n\n"
                                 + "Check that this matches the person in front of you."
@@ -350,6 +360,18 @@ public class ScanQRActivity extends AppCompatActivity {
                         );
                     }
 
+                    // Attendance can only be awarded once the event has
+                    // started. Unparseable/legacy dates stay allowed.
+                    long eventMillis = AppNotification.parseEventDateMillis(
+                            eventSnapshot.getString("date"));
+                    if (eventMillis > 0
+                            && eventMillis > System.currentTimeMillis()) {
+                        throw new FirebaseFirestoreException(
+                                "This event has not started yet",
+                                FirebaseFirestoreException.Code.FAILED_PRECONDITION
+                        );
+                    }
+
                     DocumentSnapshot studentSnapshot =
                             transaction.get(studentRef);
 
@@ -386,7 +408,8 @@ public class ScanQRActivity extends AppCompatActivity {
                     ledger.put("credits", credits);
                     ledger.put(
                             "description",
-                            "Earned " + credits + " credits for " + title
+                            "Earned " + CreditText.amount(credits)
+                                    + " for " + title
                     );
                     ledger.put("createdAt", FieldValue.serverTimestamp());
 
@@ -395,8 +418,9 @@ public class ScanQRActivity extends AppCompatActivity {
                     return credits;
                 })
                 .addOnSuccessListener(credits ->
-                        showMessage("Awarded " + credits
-                                + " credits to " + label + ".")
+                        showMessage("Awarded "
+                                + CreditText.amount(credits)
+                                + " to " + label + ".")
                 )
                 .addOnFailureListener(e ->
                         showMessage("Award failed: " + e.getMessage())

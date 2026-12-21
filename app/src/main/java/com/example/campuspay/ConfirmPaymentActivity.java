@@ -65,22 +65,37 @@ public class ConfirmPaymentActivity extends AppCompatActivity {
             return;
         }
 
-        // Vendors have no wallet actions.
-        RoleGate.fetchRole(db, senderId, role -> {
-            if (UserRole.isVendor(role)) {
-                Toast.makeText(this, "Sending is not available for vendors",
-                        Toast.LENGTH_LONG).show();
-                finish();
-            }
-        });
+        // Vendors have no wallet actions. The screen is built only after
+        // the role is verified, so neither a vendor nor a failed lookup can
+        // reach the confirm button.
+        final String verifiedRecipientName = recipientName;
+        RoleGate.fetchRole(db, senderId,
+                role -> {
+                    if (UserRole.isVendor(role)) {
+                        Toast.makeText(this,
+                                "Sending is not available for vendors",
+                                Toast.LENGTH_LONG).show();
+                        finish();
+                        return;
+                    }
+                    bindUi(verifiedRecipientName);
+                },
+                e -> {
+                    Toast.makeText(this,
+                            "Could not verify your account: " + e.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                    finish();
+                });
+    }
 
+    private void bindUi(String recipientName) {
         ((TextView) findViewById(R.id.tvConfirmRecipientName)).setText(
                 recipientName != null && !recipientName.isEmpty()
                         ? recipientName : "Student");
         ((TextView) findViewById(R.id.tvConfirmRecipientEmail)).setText(
                 recipientEmail != null ? recipientEmail : "");
         ((TextView) findViewById(R.id.tvConfirmAmount)).setText(
-                amount + " Credits");
+                CreditText.amountCapitalized(amount));
 
         btnConfirm = findViewById(R.id.btnConfirmPayment);
         btnConfirm.setEnabled(false);
@@ -100,17 +115,18 @@ public class ConfirmPaymentActivity extends AppCompatActivity {
                     long current = balance != null ? balance : 0L;
 
                     ((TextView) findViewById(R.id.tvConfirmBalance))
-                            .setText(current + " Credits");
+                            .setText(CreditText.amountCapitalized(current));
 
                     TextView tvRemaining =
                             findViewById(R.id.tvConfirmRemaining);
                     long remaining = current - amount;
-                    tvRemaining.setText(remaining + " Credits");
+                    tvRemaining.setText(
+                            CreditText.amountCapitalized(remaining));
                     if (remaining < 0) {
                         tvRemaining.setTextColor(0xFFC62828);
                         Toast.makeText(this,
                                 "Insufficient balance. You have "
-                                        + current + " credits.",
+                                        + CreditText.amount(current) + ".",
                                 Toast.LENGTH_LONG).show();
                     } else {
                         tvRemaining.setTextColor(0xFF2E7D32);
@@ -162,7 +178,7 @@ public class ConfirmPaymentActivity extends AppCompatActivity {
                     if (balance < amount) {
                         throw new com.google.firebase.firestore.FirebaseFirestoreException(
                                 "Insufficient balance. You have "
-                                        + balance + " credits.",
+                                        + CreditText.amount(balance) + ".",
                                 com.google.firebase.firestore.FirebaseFirestoreException
                                         .Code.FAILED_PRECONDITION
                         );
@@ -191,7 +207,7 @@ public class ConfirmPaymentActivity extends AppCompatActivity {
                     outLedger.put("counterpartyEmail", recipientEmail);
                     outLedger.put("credits", amount);
                     outLedger.put("description",
-                            "Sent " + amount + " credits to "
+                            "Sent " + CreditText.amount(amount) + " to "
                                     + recipientEmail);
                     outLedger.put("createdAt",
                             com.google.firebase.firestore.FieldValue
@@ -208,7 +224,7 @@ public class ConfirmPaymentActivity extends AppCompatActivity {
                     inLedger.put("counterpartyEmail", senderEmail);
                     inLedger.put("credits", amount);
                     inLedger.put("description",
-                            "Received " + amount + " credits from "
+                            "Received " + CreditText.amount(amount) + " from "
                                     + senderEmail);
                     inLedger.put("createdAt",
                             com.google.firebase.firestore.FieldValue
@@ -217,7 +233,21 @@ public class ConfirmPaymentActivity extends AppCompatActivity {
 
                     return outRef.getId();
                 })
-                .addOnSuccessListener(txId -> showReceipt(txId))
+                .addOnSuccessListener(txId -> {
+                    // The money left the wallet: log it as spending. The
+                    // ledger id keys the expense, so retries cannot
+                    // double-count the transfer.
+                    String name = getIntent().getStringExtra(
+                            EXTRA_RECIPIENT_NAME);
+                    String who = name != null && !name.trim().isEmpty()
+                            ? name.trim() : recipientEmail;
+                    ExpenseRepository.recordAutoExpense(
+                            this, senderId, txId, Expense.SOURCE_TRANSFER,
+                            "Sent to " + who, amount,
+                            ExpenseCategory.OTHER,
+                            System.currentTimeMillis());
+                    showReceipt(txId);
+                })
                 .addOnFailureListener(e -> {
                     btnConfirm.setEnabled(true);
                     Toast.makeText(

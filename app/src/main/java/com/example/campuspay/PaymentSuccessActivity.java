@@ -41,7 +41,7 @@ public class PaymentSuccessActivity extends AppCompatActivity {
         }
 
         ((TextView) findViewById(R.id.tvSuccessAmount))
-                .setText(amount + " Credits");
+                .setText(CreditText.amountCapitalized(amount));
         ((TextView) findViewById(R.id.tvSuccessRecipient))
                 .setText(name != null && !name.isEmpty() ? name : "Student");
         ((TextView) findViewById(R.id.tvSuccessEmail))
@@ -53,7 +53,8 @@ public class PaymentSuccessActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.tvSuccessTxId))
                 .setText(txId != null ? txId : "—");
         ((TextView) findViewById(R.id.tvSuccessBalance)).setText(
-                newBalance >= 0 ? newBalance + " Credits" : "—");
+                newBalance >= 0
+                        ? CreditText.amountCapitalized(newBalance) : "–");
 
         findViewById(R.id.btnSuccessDone).setOnClickListener(v -> {
             Intent intent = new Intent(this, DashboardActivity.class);

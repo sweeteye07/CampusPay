@@ -160,11 +160,12 @@ public class HistoryAdapter
 
         long credits = item.getCredits() != null ? item.getCredits() : 0L;
 
+        holder.tvUnit.setText(CreditText.unitCapitalized(credits));
         if (item.isOutgoing()) {
-            holder.tvAmount.setText("-" + credits);
+            holder.tvAmount.setText("-" + CreditText.number(credits));
             holder.tvAmount.setTextColor(0xFFC62828);
         } else {
-            holder.tvAmount.setText("+" + credits);
+            holder.tvAmount.setText("+" + CreditText.number(credits));
             holder.tvAmount.setTextColor(0xFF2E7D32);
         }
 
@@ -230,6 +231,7 @@ public class HistoryAdapter
         final TextView tvDescription;
         final TextView tvDate;
         final TextView tvAmount;
+        final TextView tvUnit;
         final TextView tvPill;
 
         HistoryViewHolder(@NonNull View itemView) {
@@ -239,6 +241,7 @@ public class HistoryAdapter
             tvDescription = itemView.findViewById(R.id.tvHistoryDescription);
             tvDate = itemView.findViewById(R.id.tvHistoryDate);
             tvAmount = itemView.findViewById(R.id.tvHistoryAmount);
+            tvUnit = itemView.findViewById(R.id.tvHistoryUnit);
             tvPill = itemView.findViewById(R.id.tvHistoryPill);
         }
     }

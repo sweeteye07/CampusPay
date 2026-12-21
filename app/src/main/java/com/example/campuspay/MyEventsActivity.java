@@ -172,15 +172,15 @@ public class MyEventsActivity extends AppCompatActivity {
                 title = "Campus Event";
             }
 
-            Long credits = document.getLong("credits");
-            String date = document.getString("date");
-
+            // Registration docs only carry userId/eventId/eventTitle/
+            // registeredAt; date and credits always come from the event
+            // document in enrichMissingDetails().
             items.add(
                     new MyEvent(
                             eventId,
                             title,
-                            date,
-                            credits != null ? credits : 0L,
+                            null,
+                            0L,
                             attendedEventIds.contains(eventId)
                     )
             );
@@ -199,17 +199,19 @@ public class MyEventsActivity extends AppCompatActivity {
         enrichMissingDetails();
     }
 
+    /**
+     * Fills date/credits from the event document. Position is looked up
+     * by event id when the response arrives, so concurrent updates cannot
+     * shift an item onto the wrong row.
+     */
     private void enrichMissingDetails() {
 
-        for (int index = 0; index < items.size(); index++) {
-
-            MyEvent item = items.get(index);
+        for (MyEvent item : new ArrayList<>(items)) {
 
             if (item.getCredits() != 0L && item.getDate() != null) {
                 continue;
             }
 
-            final int position = index;
             final MyEvent current = item;
 
             db.collection("events")
@@ -217,18 +219,21 @@ public class MyEventsActivity extends AppCompatActivity {
                     .get()
                     .addOnSuccessListener(document -> {
 
-                        if (!document.exists()) {
+                        int position = indexOfEvent(current.getEventId());
+
+                        if (!document.exists() || position < 0) {
                             return;
                         }
 
                         Long credits = document.getLong("credits");
                         String date = document.getString("date");
+                        String title = document.getString("title");
 
                         items.set(
                                 position,
                                 new MyEvent(
                                         current.getEventId(),
-                                        current.getTitle(),
+                                        title != null ? title : current.getTitle(),
                                         date,
                                         credits != null ? credits : 0L,
                                         current.isAttended()
@@ -238,6 +243,15 @@ public class MyEventsActivity extends AppCompatActivity {
                         adapter.notifyItemChanged(position);
                     });
         }
+    }
+
+    private int indexOfEvent(String eventId) {
+        for (int index = 0; index < items.size(); index++) {
+            if (eventId.equals(items.get(index).getEventId())) {
+                return index;
+            }
+        }
+        return -1;
     }
 
     private void showEmpty() {

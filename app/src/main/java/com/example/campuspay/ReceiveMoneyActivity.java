@@ -40,6 +40,13 @@ public class ReceiveMoneyActivity extends AppCompatActivity {
                                     Toast.LENGTH_LONG).show();
                             finish();
                         }
+                    },
+                    e -> {
+                        Toast.makeText(this,
+                                "Could not verify your account: "
+                                        + e.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                        finish();
                     });
         }
 

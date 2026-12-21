@@ -22,6 +22,10 @@ public class DashboardActivity extends AppCompatActivity {
 
     private TextView tvWelcome;
     private TextView tvBalance;
+    private TextView tvSpendMonth;
+    private TextView tvSpendBudget;
+    private TextView tvSpendStatus;
+    private com.google.android.material.progressindicator.LinearProgressIndicator spendProgress;
     private MaterialButton btnScanQR;
     private MaterialButton btnReceiveMoney;
     private boolean isOrganizer = false;
@@ -51,7 +55,7 @@ public class DashboardActivity extends AppCompatActivity {
         btnScanQR = findViewById(R.id.btnScanQR);
         // Hidden on the home screen for now (see layout); kept wired
         // so scan can return later without code changes.
-        btnScanQR.setText("My QR");
+        btnScanQR.setText("Scan");
 
         MaterialButton btnSendMoney = findViewById(R.id.btnSendMoney);
 
@@ -149,6 +153,96 @@ public class DashboardActivity extends AppCompatActivity {
             );
             startActivity(intent);
         });
+
+        tvSpendMonth = findViewById(R.id.tvSpendMonth);
+        tvSpendBudget = findViewById(R.id.tvSpendBudget);
+        tvSpendStatus = findViewById(R.id.tvSpendStatus);
+        spendProgress = findViewById(R.id.spendProgress);
+
+        findViewById(R.id.cardSpending).setOnClickListener(v ->
+                startActivity(new Intent(
+                        DashboardActivity.this, ExpensesActivity.class)));
+
+        findViewById(R.id.btnAnalyticsDash).setOnClickListener(v ->
+                startActivity(new Intent(DashboardActivity.this,
+                        SpendingAnalyticsActivity.class)));
+    }
+
+    /**
+     * One-shot read of this month's spending so the home card can show the
+     * running total and budget health without opening the tracker.
+     */
+    private void loadSpendingSummary() {
+        if (mAuth.getCurrentUser() == null) {
+            return;
+        }
+        final String userId = mAuth.getCurrentUser().getUid();
+
+        ExpenseRepository.load(userId, new ExpenseRepository.Listener() {
+            @Override
+            public void onLoaded(java.util.List<Expense> expenses,
+                                 ExpenseBudget budget) {
+                java.util.List<ExpenseAnalytics.Entry> entries =
+                        new java.util.ArrayList<>();
+                for (Expense expense : expenses) {
+                    entries.add(expense.toEntry());
+                }
+                java.util.Calendar now = java.util.Calendar.getInstance();
+                renderSpending(new ExpenseAnalytics(
+                        entries, budget,
+                        now.get(java.util.Calendar.YEAR),
+                        now.get(java.util.Calendar.MONTH),
+                        now.getTimeInMillis()), budget);
+            }
+        });
+    }
+
+    private void renderSpending(ExpenseAnalytics analytics,
+                                ExpenseBudget budget) {
+        tvSpendMonth.setText(CreditText.amount(analytics.getTotal()));
+
+        int color;
+        String label;
+        if (!budget.hasMonthlyBudget()) {
+            tvSpendBudget.setText(
+                    "No budget yet · open Spending to set one");
+            spendProgress.setVisibility(View.INVISIBLE);
+            tvSpendStatus.setBackgroundResource(R.drawable.bg_role_pill);
+            color = androidx.core.content.ContextCompat.getColor(
+                    this, R.color.text_secondary);
+            label = "No budget";
+        } else {
+            tvSpendBudget.setText("of " + CreditText.amount(
+                    budget.getMonthlyBudget()) + " budgeted · "
+                    + analytics.getPercentUsed() + "% used");
+            spendProgress.setVisibility(View.VISIBLE);
+            spendProgress.setProgressCompat(
+                    Math.min(100, analytics.getPercentUsed()), false);
+            if (analytics.isOverBudget()) {
+                tvSpendStatus.setBackgroundResource(R.drawable.bg_pill_danger);
+                color = androidx.core.content.ContextCompat.getColor(
+                        this, R.color.danger);
+                label = "Over budget";
+            } else if (analytics.hasReachedBudget()) {
+                tvSpendStatus.setBackgroundResource(R.drawable.bg_pill_danger);
+                color = androidx.core.content.ContextCompat.getColor(
+                        this, R.color.danger);
+                label = "Budget used up";
+            } else if (analytics.getPercentUsed() >= 80) {
+                tvSpendStatus.setBackgroundResource(R.drawable.bg_role_pill);
+                color = androidx.core.content.ContextCompat.getColor(
+                        this, R.color.credits_gold);
+                label = "Watch out";
+            } else {
+                tvSpendStatus.setBackgroundResource(R.drawable.bg_pill_success);
+                color = androidx.core.content.ContextCompat.getColor(
+                        this, R.color.success);
+                label = "On track";
+            }
+            spendProgress.setIndicatorColor(color);
+        }
+        tvSpendStatus.setTextColor(color);
+        tvSpendStatus.setText(label);
     }
 
     /**
@@ -176,6 +270,7 @@ public class DashboardActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         startListeningToStudentData();
+        loadSpendingSummary();
         startNotificationListeners();
         EventReminderScheduler.scheduleDaily(this);
         EventReminderScheduler.checkRemindersNow(this);
@@ -266,9 +361,16 @@ public class DashboardActivity extends AppCompatActivity {
                                     tx.getEventTitle());
                         }
                     }
+                    // Clear first-run here as well: with the flag only
+                    // cleared by the events listener, accounts with no
+                    // events never got a real notification at all.
+                    NotificationTracker.markInitialized(
+                            DashboardActivity.this, userId);
                 });
 
         eventListener = db.collection("events")
+                .orderBy("createdAt",
+                        com.google.firebase.firestore.Query.Direction.DESCENDING)
                 .limit(20)
                 .addSnapshotListener((snapshots, error) -> {
                     if (error != null || snapshots == null) {
@@ -298,6 +400,8 @@ public class DashboardActivity extends AppCompatActivity {
                 });
 
         itemListener = db.collection("market_items")
+                .orderBy("createdAt",
+                        com.google.firebase.firestore.Query.Direction.DESCENDING)
                 .limit(20)
                 .addSnapshotListener((snapshots, error) -> {
                     if (error != null || snapshots == null) {
@@ -404,8 +508,8 @@ public class DashboardActivity extends AppCompatActivity {
                         }
 
                         tvBalance.setText(
-                                credits != null ? credits + " Credits" : "0 Credits"
-                        );
+                                CreditText.amountCapitalized(
+                                        credits != null ? credits : 0L));
                     }
                 });
     }

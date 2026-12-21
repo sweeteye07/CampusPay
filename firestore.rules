@@ -205,8 +205,14 @@ service cloud.firestore {
         && request.resource.data.credits > 0
         && request.resource.data.credits <= 10000
         && request.resource.data.date is string
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt
+        // Events created before createdBy/createdAt were required don't
+        // store those fields, so comparing them made every edit of such a
+        // legacy doc fail with PERMISSION_DENIED. Only enforce immutability
+        // when the stored document actually has the field.
+        && (!('createdBy' in resource.data)
+            || request.resource.data.createdBy == resource.data.createdBy)
+        && (!('createdAt' in resource.data)
+            || request.resource.data.createdAt == resource.data.createdAt)
         && request.resource.data.deadline is timestamp
         && request.resource.data.capacity is int
         && request.resource.data.capacity >= 1
@@ -329,8 +335,12 @@ service cloud.firestore {
         && request.resource.data.stock >= 0
         && request.resource.data.stock <= 1000
         && request.resource.data.active is bool
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt
+        // Legacy listings predate createdBy/createdAt; only enforce
+        // immutability when the stored field actually exists.
+        && (!('createdBy' in resource.data)
+            || request.resource.data.createdBy == resource.data.createdBy)
+        && (!('createdAt' in resource.data)
+            || request.resource.data.createdAt == resource.data.createdAt)
       ) || (
         signedIn()
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -475,6 +485,105 @@ service cloud.firestore {
         && (isEarnEntry() || isTransferOutEntry() || isTransferInEntry() || isSpendEntry());
 
       allow update, delete: if false;
+    }
+
+    // Spending tracker: one doc per logged expense, strictly private to
+    // its owner. Analytics and suggestions are derived client-side from
+    // these rows plus the owner's budget.
+    match /expenses/{expenseId} {
+
+      function validFields(d) {
+        return d.userId is string
+          && d.title is string
+          && d.title.size() > 0
+          && d.title.size() <= 80
+          && d.amount is int
+          && d.amount > 0
+          && d.amount <= 1000000
+          && d.category in ['food', 'transport', 'books', 'shopping',
+                            'events', 'health', 'subscriptions', 'other']
+          && d.note is string
+          && d.note.size() <= 200
+          && d.spentOn is timestamp
+          // Auto-captured entries (marketplace redemption, outgoing
+          // transfer) carry their origin. Manual entries may omit both.
+          && (!('source' in d)
+              || d.source in ['manual', 'marketplace', 'transfer'])
+          && (!('sourceId' in d)
+              || (d.sourceId is string && d.sourceId.size() <= 40))
+          // "Not counted" is only offered on wallet-captured rows.
+          && (!('excluded' in d)
+              || (d.excluded is bool
+                  && 'source' in d
+                  && d.source in ['marketplace', 'transfer']));
+      }
+
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['userId', 'title', 'amount', 'category', 'note',
+              'spentOn', 'createdAt', 'source', 'sourceId', 'excluded'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && validFields(request.resource.data);
+
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+             ['userId', 'title', 'amount', 'category', 'note',
+              'spentOn', 'createdAt', 'source', 'sourceId', 'excluded'])
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validFields(request.resource.data);
+
+      allow delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
+    }
+
+    // Monthly spending budget (overall cap + optional per-category caps).
+    // Private to the owner; the app reads it back to render pace and
+    // to decide when to raise an 80% / 100% alert.
+    match /budgets/{budgetUserId} {
+
+      // Caps mirror the app: only the eight known categories, each a
+      // positive whole number up to 1,000,000 credits. Absent or zero
+      // means that bucket has no limit.
+      function validCategoryCaps(caps) {
+        return caps is map
+          && caps.size() <= 8
+          && caps.keys().hasOnly(['food', 'transport', 'books', 'shopping',
+                                  'events', 'health', 'subscriptions', 'other'])
+          && (!('food' in caps)
+              || (caps.food is int && caps.food > 0 && caps.food <= 1000000))
+          && (!('transport' in caps)
+              || (caps.transport is int && caps.transport > 0 && caps.transport <= 1000000))
+          && (!('books' in caps)
+              || (caps.books is int && caps.books > 0 && caps.books <= 1000000))
+          && (!('shopping' in caps)
+              || (caps.shopping is int && caps.shopping > 0 && caps.shopping <= 1000000))
+          && (!('events' in caps)
+              || (caps.events is int && caps.events > 0 && caps.events <= 1000000))
+          && (!('health' in caps)
+              || (caps.health is int && caps.health > 0 && caps.health <= 1000000))
+          && (!('subscriptions' in caps)
+              || (caps.subscriptions is int && caps.subscriptions > 0 && caps.subscriptions <= 1000000))
+          && (!('other' in caps)
+              || (caps.other is int && caps.other > 0 && caps.other <= 1000000));
+      }
+
+      allow read: if isOwner(budgetUserId);
+
+      allow create, update: if isOwner(budgetUserId)
+        && request.resource.data.keys().hasOnly(
+             ['monthlyBudget', 'categoryBudgets', 'updatedAt'])
+        && request.resource.data.monthlyBudget is int
+        && request.resource.data.monthlyBudget >= 0
+        && request.resource.data.monthlyBudget <= 1000000
+        && validCategoryCaps(request.resource.data.categoryBudgets)
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner(budgetUserId);
     }
   }
 }

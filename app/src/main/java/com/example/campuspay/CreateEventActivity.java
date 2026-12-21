@@ -401,8 +401,9 @@ public class CreateEventActivity extends AppCompatActivity {
         updates.put("department", department);
         updates.put("audienceTag", audienceTag);
         updates.put("eligibilityNote", eligibility);
-        // Backfill the counter on legacy events edited for the first time.
-        updates.put("registeredCount", editRegisteredCount);
+        // registeredCount is owned by the registration transaction and is
+        // immutable here; writing it made firestore.rules reject the whole
+        // update with PERMISSION_DENIED.
 
         db.collection("events")
                 .document(editEventId)

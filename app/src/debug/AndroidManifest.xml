@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-build overlay for local manual testing.
+  Auth and Firestore are redirected to the Firebase Emulator Suite on the
+  host PC by CampusPayApp. Cleartext HTTP is allowed only in debug builds so
+  the app can reach 10.0.2.2. Release builds do not include this file.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Android 17 (API 37) gates LAN/host-loopback traffic behind this runtime
+      permission for apps targeting 37. Debug builds need it to reach the
+      emulators on 10.0.2.2; release builds do not request or declare it.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <application
+        android:usesCleartextTraffic="true">
+
+        <meta-data
+            android:name="com.example.campuspay.USE_LOCAL_EMULATORS"
+            android:value="true" />
+    </application>
+
+</manifest>

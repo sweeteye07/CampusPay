@@ -14,8 +14,9 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 /**
- * System-notification helper. Creates 4 channels and posts notifications
- * for payments, credits, new events and reminders.
+ * System-notification helper. Creates the app's notification channels and
+ * posts notifications for payments, credits, new events, reminders,
+ * marketplace rewards and spending alerts.
  */
 public final class NotificationHelper {
 
@@ -23,6 +24,8 @@ public final class NotificationHelper {
     public static final String CHANNEL_CREDITS = "campuspay_credits";
     public static final String CHANNEL_EVENTS = "campuspay_events";
     public static final String CHANNEL_REMINDERS = "campuspay_reminders";
+    public static final String CHANNEL_MARKETPLACE = "campuspay_marketplace";
+    public static final String CHANNEL_BUDGETS = "campuspay_budgets";
 
     private NotificationHelper() {
         // no instances
@@ -41,6 +44,8 @@ public final class NotificationHelper {
         createChannel(manager, CHANNEL_CREDITS, "Credits");
         createChannel(manager, CHANNEL_EVENTS, "New events");
         createChannel(manager, CHANNEL_REMINDERS, "Event reminders");
+        createChannel(manager, CHANNEL_MARKETPLACE, "Marketplace rewards");
+        createChannel(manager, CHANNEL_BUDGETS, "Spending alerts");
     }
 
     private static void createChannel(
@@ -67,7 +72,7 @@ public final class NotificationHelper {
 
     public static void notifyPaymentReceived(
             Context context, long credits, String senderEmail) {
-        String message = "Received " + credits + " credits"
+        String message = "Received " + CreditText.amount(credits)
                 + (senderEmail != null ? " from " + senderEmail : "") + ".";
         post(context, CHANNEL_PAYMENTS, "Payment received", message,
                 HistoryActivity.class, (int) (System.currentTimeMillis() % 100000));
@@ -75,7 +80,7 @@ public final class NotificationHelper {
 
     public static void notifyCreditsEarned(
             Context context, long credits, String eventTitle) {
-        String message = "Earned " + credits + " credits"
+        String message = "Earned " + CreditText.amount(credits)
                 + (eventTitle != null ? " for " + eventTitle : "") + ".";
         post(context, CHANNEL_CREDITS, "Credits earned", message,
                 HistoryActivity.class, (int) (System.currentTimeMillis() % 100000) + 1);
@@ -91,8 +96,15 @@ public final class NotificationHelper {
     public static void notifyNewItem(
             Context context, String title, long price) {
         String message = title + " (" + price + " pts). Open Campus Marketplace to redeem.";
-        post(context, CHANNEL_EVENTS, "New marketplace reward", message,
+        post(context, CHANNEL_MARKETPLACE, "New marketplace reward", message,
                 MarketplaceActivity.class, ("item_" + title).hashCode());
+    }
+
+    public static void notifyBudgetAlert(
+            Context context, String title, String message) {
+        post(context, CHANNEL_BUDGETS, title, message,
+                SpendingAnalyticsActivity.class,
+                ("budget_" + title).hashCode());
     }
 
     public static void notifyEventReminder(

@@ -197,13 +197,6 @@ public class ProfileActivity extends AppCompatActivity {
             roleLabel = "Vendor";
         }
 
-        // The scanner entry point only exists for organizers.
-        // Your Activity is the mirror image: students only.
-        btnScanAttendance.setVisibility(
-                isOrganizer ? View.VISIBLE : View.GONE);
-        cardYourActivity.setVisibility(
-                student ? View.VISIBLE : View.GONE);
-
         tvProfileName.setText(nameText);
         tvProfileInitials.setText(initialsOf(currentName));
         tvProfileEmail.setText(emailText);
@@ -212,7 +205,8 @@ public class ProfileActivity extends AppCompatActivity {
         tvAccountEmail.setText(emailText);
         tvAccountRole.setText(roleLabel);
         tvAccountBalance.setText(
-                credits != null ? credits + " Credits" : "0 Credits");
+                CreditText.amountCapitalized(
+                        credits != null ? credits : 0L));
         tvStatBalance.setText(String.valueOf(credits != null ? credits : 0));
 
         // Students only: staff and vendors skip the activity reads entirely.
@@ -267,18 +261,9 @@ public class ProfileActivity extends AppCompatActivity {
                 .get()
                 .addOnSuccessListener(snap -> {
 
-                    long earned = 0;
-
-                    for (DocumentSnapshot doc : snap.getDocuments()) {
-                        Long credits = doc.getLong("creditsAwarded");
-                        earned += credits != null ? credits : 0;
-                    }
-
                     attendedCount = snap.size();
                     tvStatAttended.setText(String.valueOf(attendedCount));
-                    tvStatEarned.setText(String.valueOf(earned));
                     renderAttendanceRate();
-                    loadWalletStats();
                 })
                 .addOnFailureListener(e ->
                         Toast.makeText(
@@ -286,6 +271,10 @@ public class ProfileActivity extends AppCompatActivity {
                                 "Could not load attendance",
                                 Toast.LENGTH_SHORT
                         ).show());
+
+        // Loaded independently of the attendance read so a failure there
+        // no longer leaves credits earned/spent blank.
+        loadWalletStats();
     }
 
     /**

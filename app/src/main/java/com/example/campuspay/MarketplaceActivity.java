@@ -271,7 +271,7 @@ public class MarketplaceActivity extends AppCompatActivity
         new AlertDialog.Builder(this)
                 .setTitle("Redeem reward?")
                 .setMessage("Redeem \"" + item.getTitle() + "\" for "
-                        + item.getPrice() + " credits?\n\n"
+                        + CreditText.amount(item.getPrice()) + "?\n\n"
                         + "Show your pickup QR to an organizer to collect it.")
                 .setPositiveButton("Redeem",
                         (dialog, which) -> redeemItem(item))
@@ -297,6 +297,11 @@ public class MarketplaceActivity extends AppCompatActivity
                 db.collection("redemptions").document();
         DocumentReference ledgerRef =
                 db.collection("transactions").document();
+
+        // What the transaction actually charged, kept for the expense row
+        // so it can never drift from the item the user saw.
+        final String[] chargedTitle = new String[1];
+        final long[] chargedAmount = new long[1];
 
         db.runTransaction(transaction -> {
                     DocumentSnapshot userSnapshot = transaction.get(userRef);
@@ -339,7 +344,7 @@ public class MarketplaceActivity extends AppCompatActivity
                     if (current < price) {
                         throw new FirebaseFirestoreException(
                                 "Insufficient balance. You have "
-                                        + current + " credits.",
+                                        + CreditText.amount(current) + ".",
                                 FirebaseFirestoreException.Code.FAILED_PRECONDITION);
                     }
 
@@ -365,20 +370,32 @@ public class MarketplaceActivity extends AppCompatActivity
                     ledger.put("itemTitle", title);
                     ledger.put("credits", price);
                     ledger.put("description",
-                            "Redeemed " + title + " for " + price + " credits");
+                            "Redeemed " + title + " for "
+                                    + CreditText.amount(price));
                     ledger.put("createdAt", FieldValue.serverTimestamp());
                     transaction.set(ledgerRef, ledger);
 
-                    return redemptionRef.getId();
+                    chargedTitle[0] = title;
+                    chargedAmount[0] = price;
+
+                    return ledgerRef.getId();
                 })
-                .addOnSuccessListener(redemptionId -> {
+                .addOnSuccessListener(ledgerId -> {
+                    // One expense per ledger entry, so a retry cannot
+                    // double-count this purchase.
+                    ExpenseRepository.recordAutoExpense(
+                            this, userId, ledgerId, Expense.SOURCE_MARKETPLACE,
+                            chargedTitle[0] != null
+                                    ? chargedTitle[0] : item.getTitle(),
+                            chargedAmount[0], ExpenseCategory.SHOPPING,
+                            System.currentTimeMillis());
                     loadItems();
                     Toast.makeText(this,
                             "Redeemed! Show your pickup QR to collect.",
                             Toast.LENGTH_LONG).show();
                     Intent intent = new Intent(this, OrderQRActivity.class);
                     intent.putExtra(OrderQRActivity.EXTRA_REDEMPTION_ID,
-                            redemptionId);
+                            redemptionRef.getId());
                     startActivity(intent);
                 })
                 .addOnFailureListener(e ->

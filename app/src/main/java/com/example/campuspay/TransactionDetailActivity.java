@@ -44,7 +44,8 @@ public class TransactionDetailActivity extends AppCompatActivity {
                 || "spend".equals(type);
 
         TextView tvAmount = findViewById(R.id.tvDetailAmount);
-        tvAmount.setText((outgoing ? "-" : "+") + credits + " Credits");
+        tvAmount.setText((outgoing ? "-" : "+")
+                + CreditText.amountCapitalized(credits));
         tvAmount.setTextColor(outgoing ? 0xFFC62828 : 0xFF2E7D32);
 
         ImageView ivIcon = findViewById(R.id.ivDetailIcon);

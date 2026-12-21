@@ -85,7 +85,9 @@ public class NotificationsActivity extends AppCompatActivity {
                                     "tx_" + doc.getId(),
                                     AppNotification.TYPE_PAYMENT_RECEIVED,
                                     "Payment received",
-                                    "Received " + tx.getCredits() + " credits"
+                                    "Received " + CreditText.amount(
+                                            tx.getCredits() != null
+                                                    ? tx.getCredits() : 0L)
                                             + (tx.getCounterpartyEmail() != null
                                             ? " from " + tx.getCounterpartyEmail() : "")
                                             + ".",
@@ -95,7 +97,9 @@ public class NotificationsActivity extends AppCompatActivity {
                                     "tx_" + doc.getId(),
                                     AppNotification.TYPE_CREDITS_EARNED,
                                     "Credits earned",
-                                    "Earned " + tx.getCredits() + " credits"
+                                    "Earned " + CreditText.amount(
+                                            tx.getCredits() != null
+                                                    ? tx.getCredits() : 0L)
                                             + (tx.getEventTitle() != null
                                             ? " for " + tx.getEventTitle() : "")
                                             + ".",
@@ -107,8 +111,11 @@ public class NotificationsActivity extends AppCompatActivity {
                                     "tx_" + doc.getId(),
                                     AppNotification.TYPE_REWARD_REDEEMED,
                                     "Reward redeemed",
-                                    "Redeemed " + reward
-                                            + " for " + tx.getCredits() + " credits.",
+                                    "Redeemed " + reward + " for "
+                                            + CreditText.amount(
+                                            tx.getCredits() != null
+                                                    ? tx.getCredits() : 0L)
+                                            + ".",
                                     millis));
                         }
                     }
@@ -119,6 +126,7 @@ public class NotificationsActivity extends AppCompatActivity {
 
     private void loadEvents(String userId, List<AppNotification> acc) {
         db.collection("events")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
                 .limit(20)
                 .get()
                 .addOnSuccessListener(eventSnap -> {
@@ -146,6 +154,7 @@ public class NotificationsActivity extends AppCompatActivity {
     private void loadItems(String userId, List<AppNotification> acc,
             Map<String, DocumentSnapshot> eventsById) {
         db.collection("market_items")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
                 .limit(10)
                 .get()
                 .addOnSuccessListener(itemSnap -> {

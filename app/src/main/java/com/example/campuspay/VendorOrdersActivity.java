@@ -74,6 +74,10 @@ public class VendorOrdersActivity extends AppCompatActivity {
                 return;
             }
             loadHistory();
+        }, e -> {
+            Toast.makeText(this, "Could not verify your account: "
+                    + e.getMessage(), Toast.LENGTH_LONG).show();
+            finish();
         });
     }
 
