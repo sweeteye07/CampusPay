@@ -34,6 +34,7 @@ public class CampusPayApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        registerActivityLifecycleCallbacks(new SystemBarInsets());
         if (!usesLocalEmulators(this)) {
             return;
         }

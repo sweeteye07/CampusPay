@@ -59,6 +59,13 @@ service cloud.firestore {
       return getAfter(/databases/$(database)/documents/events/$(eid)).data;
     }
 
+    // Credits can only be awarded once the event has started. Legacy
+    // events (and free-text dates the app cannot parse) have no startsAt.
+    function eventHasStarted(eid) {
+      let ev = eventDoc(eid);
+      return !('startsAt' in ev) || request.time >= ev.startsAt;
+    }
+
     // Registration deadlines are enforced server-side. Legacy events
     // without a deadline stay open.
     function registrationHonoursDeadline(eid) {
@@ -155,9 +162,11 @@ service cloud.firestore {
 
       allow create: if isStaff()
         && request.resource.data.keys().hasOnly(
-             ['title', 'description', 'credits', 'date', 'createdBy', 'createdAt',
+             ['title', 'description', 'credits', 'date', 'startsAt', 'createdBy', 'createdAt',
               'deadline', 'capacity', 'registeredCount',
               'department', 'audienceTag', 'eligibilityNote'])
+        && (!('startsAt' in request.resource.data)
+            || request.resource.data.startsAt is timestamp)
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 100
@@ -194,7 +203,7 @@ service cloud.firestore {
              && (!('createdBy' in resource.data)
                  || resource.data.createdBy == request.auth.uid)))
         && request.resource.data.keys().hasOnly(
-             ['title', 'description', 'credits', 'date', 'createdBy', 'createdAt',
+             ['title', 'description', 'credits', 'date', 'startsAt', 'createdBy', 'createdAt',
               'deadline', 'capacity', 'registeredCount',
               'department', 'audienceTag', 'eligibilityNote'])
         && request.resource.data.title is string
@@ -205,6 +214,14 @@ service cloud.firestore {
         && request.resource.data.credits > 0
         && request.resource.data.credits <= 10000
         && request.resource.data.date is string
+        && (!('startsAt' in request.resource.data)
+            || request.resource.data.startsAt is timestamp)
+        // A stale startsAt would gate awards on the old time: moving the
+        // date must also move (or clear) startsAt.
+        && (request.resource.data.date == resource.data.date
+            || !('startsAt' in resource.data)
+            || !('startsAt' in request.resource.data)
+            || request.resource.data.startsAt != resource.data.startsAt)
         // Events created before createdBy/createdAt were required don't
         // store those fields, so comparing them made every edit of such a
         // legacy doc fail with PERMISSION_DENIED. Only enforce immutability
@@ -230,12 +247,16 @@ service cloud.firestore {
         && (!('registeredCount' in resource.data)
             || request.resource.data.capacity >= resource.data.registeredCount)
       ) || (
+        // A seat is only taken by the caller's own registration, created
+        // in this same commit, so nobody can fill seats without signing up.
         signedIn()
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['registeredCount'])
         && request.resource.data.registeredCount == resource.data.registeredCount + 1
         && (!('capacity' in resource.data)
             || request.resource.data.registeredCount <= resource.data.capacity)
+        && !exists(/databases/$(database)/documents/registrations/$(request.auth.uid + '_' + eventId))
+        && existsAfter(/databases/$(database)/documents/registrations/$(request.auth.uid + '_' + eventId))
       );
 
       // Same ownership rule for deletes so one staff member
@@ -283,6 +304,7 @@ service cloud.firestore {
         && attendanceId == request.resource.data.userId + '_' + request.resource.data.eventId
         && exists(/databases/$(database)/documents/registrations/$(attendanceId))
         && canRewardEvent(request.resource.data.eventId, request.resource.data.creditsAwarded)
+        && eventHasStarted(request.resource.data.eventId)
         && request.resource.data.attendedAt == request.time;
 
       allow get: if signedIn()
@@ -342,11 +364,16 @@ service cloud.firestore {
         && (!('createdAt' in resource.data)
             || request.resource.data.createdAt == resource.data.createdAt)
       ) || (
-        signedIn()
+        // Holding a unit requires a student paying the item's price in
+        // this same commit (the redemption path), so stock cannot be
+        // drained for free.
+        isStudentRole()
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['stock'])
         && request.resource.data.stock == resource.data.stock - 1
         && request.resource.data.stock >= 0
+        && userAfter(request.auth.uid).credits
+             == userBefore(request.auth.uid).credits - resource.data.price
       );
 
       allow delete: if isAdmin()

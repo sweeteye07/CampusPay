@@ -16,6 +16,7 @@
     <!-- Credit accent -->
     <color name="credits_gold">#F59E0B</color>
     <color name="credits_gold_container">#FEF3C7</color>
+    <color name="credits_gold_on_container">#92400E</color>
 
     <!-- Neutrals (light) -->
     <color name="background_light">#F4F5FB</color>

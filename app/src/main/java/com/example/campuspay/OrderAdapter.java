@@ -52,7 +52,7 @@ public class OrderAdapter
 
         holder.tvTitle.setText(order.getItemTitle());
         holder.tvPrice.setText(
-                (order.getPrice() != null ? order.getPrice() : 0) + " pts"
+                CreditText.amount(order.getPrice() != null ? order.getPrice() : 0L)
         );
 
         if (order.getRedeemedAt() != null) {

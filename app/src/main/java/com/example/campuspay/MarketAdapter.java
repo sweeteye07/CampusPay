@@ -84,7 +84,7 @@ public class MarketAdapter
         holder.tvTitle.setText(item.getTitle());
         holder.tvDescription.setText(item.getDescription());
         holder.tvPrice.setText(
-                (item.getPrice() != null ? item.getPrice() : 0) + " pts"
+                CreditText.amount(item.getPrice() != null ? item.getPrice() : 0L)
         );
 
         long stock = item.getStock() != null ? item.getStock() : 0;

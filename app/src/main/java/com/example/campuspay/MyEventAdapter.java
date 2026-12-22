@@ -44,13 +44,13 @@ public class MyEventAdapter
                 item.getDate() != null ? item.getDate() : ""
         );
 
-        holder.tvCredits.setText(
-                "+" + item.getCredits() + " pts"
-        );
+        long credits = item.getCredits() != null ? item.getCredits() : 0L;
+
+        holder.tvCredits.setText("+" + CreditText.amount(credits));
 
         if (item.isAttended()) {
             holder.tvStatus.setText(
-                    "Attended • +" + item.getCredits() + " earned"
+                    "Attended • +" + CreditText.amount(credits) + " earned"
             );
         } else {
             holder.tvStatus.setText("Registered — scan QR at venue");

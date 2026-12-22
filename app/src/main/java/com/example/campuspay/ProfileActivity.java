@@ -278,8 +278,9 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     /**
-     * Wallet side of Your Activity: credits earned (earn + received),
-     * credits spent (sent), derived from the same ledger as History.
+     * Wallet side of Your Activity: credits earned (event rewards only,
+     * not transfers received from friends) and credits spent (redeemed
+     * or sent), derived from the same ledger as History.
      */
     private void loadWalletStats() {
         db.collection("transactions")
@@ -293,7 +294,7 @@ public class ProfileActivity extends AppCompatActivity {
                                 CreditTransaction.fromDocument(doc);
                         long credits = tx.getCredits() != null
                                 ? tx.getCredits() : 0L;
-                        if (tx.isEarn() || tx.isReceive()) {
+                        if (tx.isEarn()) {
                             earned += credits;
                         } else if (tx.isOutgoing()) {
                             spent += credits;

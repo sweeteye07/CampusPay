@@ -56,7 +56,7 @@ public class VendorOrderAdapter
 
         holder.tvTitle.setText(order.getItemTitle());
         holder.tvPrice.setText(
-                (order.getPrice() != null ? order.getPrice() : 0) + " pts");
+                CreditText.amount(order.getPrice() != null ? order.getPrice() : 0L));
 
         String buyer = buyerNames != null
                 ? buyerNames.get(order.getUserId()) : null;

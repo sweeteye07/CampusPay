@@ -88,14 +88,16 @@ public final class NotificationHelper {
 
     public static void notifyNewEvent(
             Context context, String title, long credits) {
-        String message = title + " (+" + credits + " pts). Open Campus Events to register.";
+        String message = title + " (+" + CreditText.amount(credits)
+                + "). Open Campus Events to register.";
         post(context, CHANNEL_EVENTS, "New event added", message,
                 EventsActivity.class, title.hashCode());
     }
 
     public static void notifyNewItem(
             Context context, String title, long price) {
-        String message = title + " (" + price + " pts). Open Campus Marketplace to redeem.";
+        String message = title + " (" + CreditText.amount(price)
+                + "). Open Campus Marketplace to redeem.";
         post(context, CHANNEL_MARKETPLACE, "New marketplace reward", message,
                 MarketplaceActivity.class, ("item_" + title).hashCode());
     }

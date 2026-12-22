@@ -127,7 +127,7 @@
                         android:paddingTop="4dp"
                         android:paddingBottom="4dp"
                         android:text="Active"
-                        android:textColor="@android:color/white"
+                        android:textColor="@color/credits_gold_on_container"
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>

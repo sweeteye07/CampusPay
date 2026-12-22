@@ -84,7 +84,8 @@ public class EventAdapter
         holder.tvTitle.setText(event.getTitle());
         holder.tvDescription.setText(event.getDescription());
         holder.tvCredits.setText(
-                "+" + event.getCredits() + " pts"
+                "+" + CreditText.amount(
+                        event.getCredits() != null ? event.getCredits() : 0L)
         );
         holder.tvDate.setText(event.getDate());
 

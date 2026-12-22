@@ -362,8 +362,12 @@ public class ScanQRActivity extends AppCompatActivity {
 
                     // Attendance can only be awarded once the event has
                     // started. Unparseable/legacy dates stay allowed.
-                    long eventMillis = AppNotification.parseEventDateMillis(
-                            eventSnapshot.getString("date"));
+                    com.google.firebase.Timestamp startsAt =
+                            eventSnapshot.getTimestamp("startsAt");
+                    long eventMillis = startsAt != null
+                            ? startsAt.toDate().getTime()
+                            : AppNotification.parseEventDateMillis(
+                                    eventSnapshot.getString("date"));
                     if (eventMillis > 0
                             && eventMillis > System.currentTimeMillis()) {
                         throw new FirebaseFirestoreException(

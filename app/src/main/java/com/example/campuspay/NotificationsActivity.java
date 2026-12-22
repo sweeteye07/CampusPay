@@ -142,8 +142,8 @@ public class NotificationsActivity extends AppCompatActivity {
                                 "event_" + doc.getId(),
                                 AppNotification.TYPE_NEW_EVENT,
                                 "New event: " + (title != null ? title : "Campus Event"),
-                                "+" + (credits != null ? credits : 0)
-                                        + " pts — open Campus Events to register.",
+                                "+" + CreditText.amount(credits != null ? credits : 0L)
+                                        + " — open Campus Events to register.",
                                 millis));
                     }
                     loadItems(userId, acc, byId);
@@ -172,8 +172,8 @@ public class NotificationsActivity extends AppCompatActivity {
                                 "item_" + doc.getId(),
                                 AppNotification.TYPE_NEW_ITEM,
                                 "New reward: " + (title != null ? title : "Reward"),
-                                (price != null ? price : 0)
-                                        + " pts — open Campus Marketplace to redeem.",
+                                CreditText.amount(price != null ? price : 0L)
+                                        + " — open Campus Marketplace to redeem.",
                                 millis));
                     }
                     loadReminders(userId, acc, eventsById);

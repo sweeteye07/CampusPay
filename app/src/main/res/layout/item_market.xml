@@ -67,7 +67,7 @@
                 android:paddingEnd="10dp"
                 android:paddingTop="5dp"
                 android:paddingBottom="5dp"
-                android:textColor="@android:color/white"
+                android:textColor="@color/credits_gold_on_container"
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>

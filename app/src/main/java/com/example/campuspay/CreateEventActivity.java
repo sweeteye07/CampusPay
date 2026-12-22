@@ -353,6 +353,11 @@ public class CreateEventActivity extends AppCompatActivity {
         event.put("description", description);
         event.put("credits", credits);
         event.put("date", date);
+        long startsAtMillis = AppNotification.parseEventDateMillis(date);
+        if (startsAtMillis > 0) {
+            event.put("startsAt", new com.google.firebase.Timestamp(
+                    new java.util.Date(startsAtMillis)));
+        }
         event.put("createdBy", creatorId);
         event.put("createdAt", FieldValue.serverTimestamp());
         event.put("deadline",
@@ -394,6 +399,11 @@ public class CreateEventActivity extends AppCompatActivity {
         updates.put("description", description);
         updates.put("credits", credits);
         updates.put("date", date);
+        // Server-side gate for attendance awards; must follow the date.
+        long startsAtMillis = AppNotification.parseEventDateMillis(date);
+        updates.put("startsAt", startsAtMillis > 0
+                ? new com.google.firebase.Timestamp(new java.util.Date(startsAtMillis))
+                : FieldValue.delete());
         updates.put("deadline",
                 new com.google.firebase.Timestamp(
                         new java.util.Date(deadlineMillis)));
