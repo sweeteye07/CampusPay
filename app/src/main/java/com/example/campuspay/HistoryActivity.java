@@ -127,7 +127,7 @@ public class HistoryActivity extends AppCompatActivity {
                 );
     }
 
-    /** Earned vs spent totals across the full ledger. */
+    /** Credits in (earned + received) vs out (sent + redeemed) across the full ledger. */
     private void renderSummary() {
         long earned = 0;
         long spent = 0;
